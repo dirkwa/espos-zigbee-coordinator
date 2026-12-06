@@ -14,7 +14,12 @@ Copied from upstream's `main/`, then changed for espOS. Every local change:
   `CONFIG_ZBOSS_NCP_TCP_PORT` (6638, as upstream's Wi-Fi build). Every
   connection is sent the boot frames on accept and becomes the host once it
   sends a ZBOSS frame header with a valid CRC, as upstream's DE AD gate does
-  for its interfaces; up to three connections wait at once. The switch is one
+  for its interfaces; up to three connections wait at once. While a host is
+  connected, a connection from another address is refused when it sends its
+  first frame, and one from the host's own address replaces it (the same
+  machine back from a half-open session). Keepalive ends a host that
+  vanished within about 24 s. The log names the peer address of every
+  connection. The switch is one
   app-task event (`EVENT_LINK_RESET`, tagged with a generation): the link
   state is reset, the route moves, and frames stamped for the previous host
   are dropped. The server task forwards none of the new host's bytes until

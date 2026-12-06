@@ -59,8 +59,10 @@ restore of the network need the
 [`ghcr.io/tostmann/zigbee2mqtt-esp32`](https://github.com/tostmann/esp-coordinator/blob/main/ZIGBEE2MQTT.md)
 image, which carries both.
 
-One Zigbee2MQTT talks to one coordinator. A second board is a second Zigbee
-network, with its own Zigbee2MQTT.
+One Zigbee2MQTT talks to one coordinator. While one is connected, the
+coordinator refuses a second from another machine, and the log names both:
+`TRNPT: host 192.0.2.10 is connected, refusing 192.0.2.20`. A second
+board is a second Zigbee network, with its own Zigbee2MQTT.
 
 ## Updates
 
@@ -71,8 +73,8 @@ that ran another project's firmware needs one USB flash first.
 ## When it misbehaves
 
 The device log is at `http://<device>/api/v1/logs`. Lines tagged `TRNPT` show
-Zigbee2MQTT connecting and disconnecting, `NCP` and `APP` the coordinator
-itself. Report issues at
+Zigbee2MQTT connecting and disconnecting, with its address, `NCP` and `APP`
+the coordinator itself. Report issues at
 https://github.com/dirkwa/espos-zigbee-coordinator/issues.
 
 ## Building

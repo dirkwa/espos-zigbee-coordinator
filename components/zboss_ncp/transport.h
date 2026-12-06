@@ -12,8 +12,11 @@
 // host's session reaches another's.
 //   1. Every connection starts as a candidate and is sent the boot frames.
 //      It becomes the host once it sends a ZBOSS frame header with a valid
-//      CRC, so a port scan or a monitoring probe never ends a live session,
-//      and a host reconnecting from a half-open session takes over at once.
+//      CRC, so a port scan or a monitoring probe never ends a live session.
+//      While a host is connected, only a candidate from the host's own
+//      address may take over: the host reconnecting from a half-open
+//      session does so at once, and a second machine is refused, so two
+//      Zigbee2MQTTs cannot take the coordinator from each other in turn.
 //   2. The server task then puts it in the switching slot and posts
 //      EVENT_LINK_RESET with its generation, and passes on the bytes it
 //      sent only once the app task reports that reset done.

@@ -227,11 +227,7 @@ bool transport::promote(int fd) {
             break;
         }
     }
-    if ((done >> 16) == 0) {
-        return false;
-    }
-    ESP_LOGI(TAG, "host connected");
-    return true;
+    return (done >> 16) != 0;
 }
 
 void transport::discard_orphaned() {
@@ -333,6 +329,20 @@ static void set_client_options(int fd) {
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &to, sizeof(to));
 }
 
+// A peer address as text for the log. Which machine a connection comes from
+// is the first thing to know when two Zigbee2MQTTs compete for the
+// coordinator, and the log is the only place that can say.
+struct peer_str {
+    char s[16];
+    explicit peer_str(uint32_t addr) {
+        struct in_addr in = {};
+        in.s_addr = addr;
+        if (!inet_ntoa_r(in, s, sizeof(s))) {
+            s[0] = '\0';
+        }
+    }
+};
+
 // Index of the first valid ZBOSS frame header in buf, -1 when there is none.
 static int find_header(const uint8_t* buf, int len) {
     for (int i = 0; i + transport::HEADER_SIZE <= len; ++i) {
@@ -383,12 +393,14 @@ void transport::task_int() {
 
     struct cand_t {
         int fd = -1;
+        uint32_t peer = 0;      // IPv4, network order
         int64_t accepted = 0;
         int64_t since = 0;      // when it got the boot-ready frame; 0 = not yet
         uint8_t tail[HEADER_SIZE - 1];
         int tail_len = 0;
     };
     int host = -1;              // promoted: switching, then routed
+    uint32_t host_peer = 0;
     cand_t cands[MAX_CANDIDATES];
     while (true) {
         fd_set rfds;
@@ -417,11 +429,11 @@ void transport::task_int() {
             // A host whose bytes were lost mid-stream cannot carry on: end
             // it, and it reconnects to fresh boot frames.
             if (n > 0 && !rx_pump(m_temp_buf, n)) {
-                ESP_LOGW(TAG, "host bytes lost, closing the host link");
+                ESP_LOGW(TAG, "host %s: bytes lost, closing the host link", peer_str(host_peer).s);
                 drop_fd(host);
                 host = -1;
             } else if (n < 0) {
-                ESP_LOGW(TAG, "host disconnected");
+                ESP_LOGW(TAG, "host %s disconnected", peer_str(host_peer).s);
                 drop_fd(host);
                 host = -1;
             }
@@ -449,19 +461,39 @@ void transport::task_int() {
                         c.tail_len = len < HEADER_SIZE - 1 ? len : HEADER_SIZE - 1;
                         memcpy(c.tail, m_scan_buf + len - c.tail_len, c.tail_len);
                     } else {
+                        // A second machine must not take a live host's place:
+                        // two Zigbee2MQTTs would end each other's sessions in
+                        // turn, each restarting into the other (issue #31).
+                        // The connected host's own address may: that is the
+                        // same machine back from a session it lost, whose old
+                        // connection here is half open. A host that vanished
+                        // without a FIN is ended by its keepalive within
+                        // about 24 s (set_client_options), and then the slot
+                        // is free.
+                        if (host >= 0 && c.peer != host_peer) {
+                            ESP_LOGW(TAG, "host %s is connected, refusing %s",
+                                     peer_str(host_peer).s, peer_str(c.peer).s);
+                            drop_fd(c.fd);
+                            c.fd = -1;
+                            continue;
+                        }
                         if (host >= 0) {
-                            ESP_LOGW(TAG, "new host replaces the connected one");
+                            ESP_LOGW(TAG, "host %s reconnected, its previous connection dropped",
+                                     peer_str(c.peer).s);
                             drop_fd(host);
                         }
                         host = c.fd;
+                        host_peer = c.peer;
                         c.fd = -1;
                         if (!promote(host)) {
                             drop_fd(host);
                             host = -1;
                         } else if (!rx_pump(m_scan_buf + at, len - at)) {
-                            ESP_LOGW(TAG, "host bytes lost, closing the host link");
+                            ESP_LOGW(TAG, "host %s: bytes lost, closing the host link", peer_str(host_peer).s);
                             drop_fd(host);
                             host = -1;
+                        } else {
+                            ESP_LOGI(TAG, "host %s connected", peer_str(host_peer).s);
                         }
                         continue;
                     }
@@ -472,15 +504,17 @@ void transport::task_int() {
             }
             if ((c.since != 0 && now - c.since > QUALIFY_TIMEOUT_US) ||
                 (c.since == 0 && now - c.accepted > PENDING_TIMEOUT_US)) {
-                ESP_LOGW(TAG, "connection sent no ZBOSS frame in %llds, dropped",
-                         QUALIFY_TIMEOUT_US / 1000000);
+                ESP_LOGW(TAG, "connection from %s sent no ZBOSS frame in %llds, dropped",
+                         peer_str(c.peer).s, QUALIFY_TIMEOUT_US / 1000000);
                 drop_fd(c.fd);
                 c.fd = -1;
             }
         }
 
         if (FD_ISSET(m_listen, &rfds)) {
-            int fd = ::accept(m_listen, nullptr, nullptr);
+            struct sockaddr_in peer = {};
+            socklen_t peer_len = sizeof(peer);
+            int fd = ::accept(m_listen, reinterpret_cast<struct sockaddr*>(&peer), &peer_len);
             if (fd >= 0) {
                 set_client_options(fd);
                 int i = 0;
@@ -495,11 +529,13 @@ void transport::task_int() {
                 }
                 cand_t* slot = &cands[i];
                 if (slot->fd >= 0) {
-                    ESP_LOGW(TAG, "too many connections waiting, the oldest dropped");
+                    ESP_LOGW(TAG, "too many connections waiting, the oldest (%s) dropped",
+                             peer_str(slot->peer).s);
                     drop_fd(slot->fd);
                 }
                 *slot = cand_t{};
                 slot->fd = fd;
+                slot->peer = peer.sin_addr.s_addr;
                 slot->accepted = esp_timer_get_time();
                 if (add_candidate(i, fd)) {
                     slot->since = slot->accepted;
