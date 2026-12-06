@@ -26,7 +26,8 @@ the NCP is `components/zboss_ncp`, vendored from busware's esp-coordinator
   the host only once it sends a ZBOSS frame, and the switch happens on the
   app task, where the link reset, the route change and dropping the previous
   host's frames are one step (`transport.h` has the sequence). Do not let a
-  bare connect replace a live host.
+  bare connect replace a live host, nor a connection from another machine:
+  only the host's own address may take over a live session.
 - **Partition tables are fixed at the first USB flash.** OTA never rewrites
   them, so a change reaches only newly flashed boards. The coordinator's
   partitions are the same size in every table.
