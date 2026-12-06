@@ -70,18 +70,32 @@ jobs:
           command: set -o pipefail; idf.py build 2>&1 | tee build.log
 
       # Zero warnings is the gate (AGENTS.md), and idf.py build succeeds with
-      # compiler, linker and CMake warnings alike. The one expected warning is
-      # the development signing key above; CMake wraps its text over several
-      # lines, so each CMake warning is read with the lines that follow it.
+      # compiler, linker and CMake warnings alike. CMake wraps its text over
+      # several lines, so each CMake warning is read with the lines that
+      # follow it. Two kinds are expected:
+      # - the development signing key above;
+      # - ESP-IDF 6.1's component check on its own esp_wifi and
+      #   wpa_supplicant, which use each other's private include directories
+      #   in every IDF 6.1 build. Only a warning from IDF's check, about a
+      #   directory in IDF's components, between those two, is let through:
+      #   the same check on a component of ours still fails the build.
       - name: fail on build warnings
         run: |
           set -euo pipefail
           found=$(sed 's/\x1b\[[0-9;]*[mK]//g' build.log | awk '
+            function idf_wifi_pair(t,   root) {
+              if (!match(t, /^CMake Warning at [^ ]*\/tools\/cmake\/component_validation\.cmake:/)) return 0
+              root = substr(t, 18, RLENGTH - 17)
+              sub(/\/tools\/cmake\/component_validation\.cmake:$/, "", root)
+              if (index(t, "directory \047" root "/components/esp_wifi/") == 0 &&
+                  index(t, "directory \047" root "/components/wpa_supplicant/") == 0) return 0
+              return t ~ /belongs to component (esp_wifi|wpa_supplicant) but is being used by component (esp_wifi|wpa_supplicant)\./
+            }
             pending {
               text = text " " $0
               if (++n == 3) {
                 gsub(/[ \t]+/, " ", text)
-                if (text !~ /generating a development RSA-3072 signing key/) print text
+                if (text !~ /generating a development RSA-3072 signing key/ && !idf_wifi_pair(text)) print text
                 pending = 0
               }
               next
