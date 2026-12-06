@@ -79,7 +79,7 @@ https://github.com/dirkwa/espos-zigbee-coordinator/issues.
 
 ```bash
 git clone --recurse-submodules https://github.com/dirkwa/espos-zigbee-coordinator
-. <ESP-IDF v6.0.3>/export.sh       # the version in .idf-version
+. <ESP-IDF v6.1.1>/export.sh       # the version in .idf-version
 scripts/build.sh -B build-esp32c5 -DSDKCONFIG=build-esp32c5/sdkconfig -DIDF_TARGET=esp32c5 build
 ```
 
