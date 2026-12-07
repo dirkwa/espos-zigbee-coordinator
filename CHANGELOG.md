@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.3 (2026-12-06)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Fixed
+* fix(ncp): refuse a second host from another machine by @dirkwa in https://github.com/dirkwa/espos-zigbee-coordinator/pull/32
+
+
+**Full Changelog**: https://github.com/dirkwa/espos-zigbee-coordinator/compare/v0.2.2...v0.2.3
+
 ## 0.2.2 (2026-12-06)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
