@@ -18,7 +18,9 @@ Copied from upstream's `main/`, then changed for espOS. Every local change:
   connected, a connection from another address is refused when it sends its
   first frame, and one from the host's own address replaces it (the same
   machine back from a half-open session). Keepalive ends a host that
-  vanished within about 24 s. The log names the peer address of every
+  vanished within about 40 s, and its 25 s of probes outlast the time
+  espOS keeps the address through a Wi-Fi drop, so an idle host link
+  survives such a drop. The log names the peer address of every
   connection. The switch is one
   app-task event (`EVENT_LINK_RESET`, tagged with a generation): the link
   state is reset, the route moves, and frames stamped for the previous host
