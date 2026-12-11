@@ -135,7 +135,9 @@ public:
 	// End the host's connection with a FIN. The NCP's own restarts go
 	// through restart() so the host sees the link end at once instead of
 	// waiting out its keepalive; a restart espOS makes (an OTA, the web UI)
-	// does not, and the host notices within the keepalive's ~24 s.
+	// does not, and the host notices when it next sends, at the latest with
+	// its own keepalive probe (herdsman's, after 15 s idle), which the
+	// restarted device answers with a reset.
 	static void close_client() { instance().close_client_int(); }
 	[[noreturn]] static void restart();
 };

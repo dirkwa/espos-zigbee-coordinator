@@ -312,15 +312,29 @@ void transport::restart() {
     esp_restart();
 }
 
+// lwIP's default keepalive idle is two hours, so a host that vanished
+// without a FIN (a crash, a pulled cable) would hold the only host slot that
+// long. 15 s matches herdsman's own setKeepAlive. Five missed probes 5 s apart
+// then end the connection, 40 s after the host last sent anything.
+//
+// The 25 s of probes are what an idle link survives of a Wi-Fi outage at
+// least, so they must outlast the time espOS keeps the address through a
+// drop: an idle host link then lives as long as the address does (#40).
+// Three probes 3 s apart ended it after 9 to 24 s of outage, depending on
+// where in the 15 s cycle the drop came.
+static constexpr int KEEPALIVE_IDLE_S = 15;
+static constexpr int KEEPALIVE_INTVL_S = 5;
+static constexpr int KEEPALIVE_CNT = 5;
+#ifdef CONFIG_ESPOS_WIFI_KEEP_IP_S
+static_assert(KEEPALIVE_INTVL_S * KEEPALIVE_CNT >= CONFIG_ESPOS_WIFI_KEEP_IP_S,
+              "the keepalive probes must outlast CONFIG_ESPOS_WIFI_KEEP_IP_S");
+#endif
+
 static void set_client_options(int fd) {
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
-    // lwIP's default keepalive idle is two hours, so a host that vanished
-    // without a FIN (a crash, a pulled cable) would hold the only host slot
-    // that long. 15 s matches herdsman's own setKeepAlive; three missed probes
-    // 3 s apart then end the connection.
     setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof(one));
-    int idle = 15, intvl = 3, cnt = 3;
+    int idle = KEEPALIVE_IDLE_S, intvl = KEEPALIVE_INTVL_S, cnt = KEEPALIVE_CNT;
     setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
     setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
     setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
@@ -468,7 +482,7 @@ void transport::task_int() {
                         // same machine back from a session it lost, whose old
                         // connection here is half open. A host that vanished
                         // without a FIN is ended by its keepalive within
-                        // about 24 s (set_client_options), and then the slot
+                        // about 40 s (set_client_options), and then the slot
                         // is free.
                         if (host >= 0 && c.peer != host_peer) {
                             ESP_LOGW(TAG, "host %s is connected, refusing %s",
