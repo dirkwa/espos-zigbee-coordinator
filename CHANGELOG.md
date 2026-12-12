@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.7 (2026-12-12)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Fixed
+* fix: bump espOS to v0.42.0 by @signalk-espos-bot[bot] in https://github.com/dirkwa/espos-zigbee-coordinator/pull/46
+* fix(ncp): ack an idle host link every 3 s by @dirkwa in https://github.com/dirkwa/espos-zigbee-coordinator/pull/48
+
+
+**Full Changelog**: https://github.com/dirkwa/espos-zigbee-coordinator/compare/v0.2.6...v0.2.7
+
 ## 0.2.6 (2026-12-12)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
