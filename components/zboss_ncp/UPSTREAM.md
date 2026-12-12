@@ -19,7 +19,10 @@ Copied from upstream's `main/`, then changed for espOS. Every local change:
   first frame, and one from the host's own address replaces it (the same
   machine back from a half-open session). Keepalive ends a host that
   vanished within about 40 s, and its 25 s of probes outlast the time
-  espOS keeps the address through a Wi-Fi drop, so an idle host link
+  espOS keeps the address through a Wi-Fi drop. The host counts too:
+  Zigbee2MQTT ends the link 25 s after the last segment it accepted from
+  here, and our probes do not reset that, so an idle link gets an empty
+  ACK every 3 s (`espos_net_tcp_ack_now()`). With both, an idle host link
   survives such a drop. The log names the peer address of every
   connection. The switch is one
   app-task event (`EVENT_LINK_RESET`, tagged with a generation): the link

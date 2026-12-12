@@ -6,6 +6,7 @@
 
 #include <esp_log.h>
 #include <esp_system.h>
+#include <espos_net.h>
 #include <esp_timer.h>
 #include <lwip/sockets.h>
 #include <algorithm>
@@ -79,7 +80,11 @@ esp_err_t transport::write_int(const void *buffer, size_t size)
         // app task should log once per frame.
         return ESP_OK;
     }
-    return send_all(fd, buffer, size) ? ESP_OK : ESP_FAIL;
+    if (!send_all(fd, buffer, size)) {
+        return ESP_FAIL;
+    }
+    m_host_tx_us.store(esp_timer_get_time(), std::memory_order_relaxed);
+    return ESP_OK;
 }
 
 // A full second of a full queue means the app task is stuck.
@@ -330,6 +335,25 @@ static_assert(KEEPALIVE_INTVL_S * KEEPALIVE_CNT >= CONFIG_ESPOS_WIFI_KEEP_IP_S,
               "the keepalive probes must outlast CONFIG_ESPOS_WIFI_KEEP_IP_S");
 #endif
 
+// The host's side of the same question. Zigbee2MQTT gives up a link 25 s
+// after the last segment it accepted from here: herdsman's setKeepAlive(true,
+// 15000) waits 15 s, and Node then sends 10 probes 1 s apart. On an idle link
+// only our ACKs to those probes refresh it, so an outage that starts just
+// before the next probe ended the link after 10 s (#44). Our keepalive probes
+// cannot help, since Linux discards them before it notes the time
+// (espos_net_tcp_ack_now()). An empty ACK every IDLE_ACK_S while the link is
+// idle keeps the host from probing at all. The server task checks once per
+// select, so an ACK can be up to SELECT_WAIT_S late: the link then lasts
+// through at least HOST_KEEPALIVE_WINDOW_S - IDLE_ACK_S - SELECT_WAIT_S of
+// outage, as long as the address does.
+static constexpr int HOST_KEEPALIVE_WINDOW_S = 25;
+static constexpr int IDLE_ACK_S = 3;
+static constexpr int SELECT_WAIT_S = 1;
+#ifdef CONFIG_ESPOS_WIFI_KEEP_IP_S
+static_assert(HOST_KEEPALIVE_WINDOW_S - IDLE_ACK_S - SELECT_WAIT_S >= CONFIG_ESPOS_WIFI_KEEP_IP_S,
+              "the host's keepalive must outlast CONFIG_ESPOS_WIFI_KEEP_IP_S");
+#endif
+
 static void set_client_options(int fd) {
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
@@ -415,6 +439,8 @@ void transport::task_int() {
     };
     int host = -1;              // promoted: switching, then routed
     uint32_t host_peer = 0;
+    int64_t host_rx_us = 0;     // when the host last sent us anything
+    int64_t host_ack_us = 0;    // when the last idle ACK went to it
     cand_t cands[MAX_CANDIDATES];
     while (true) {
         fd_set rfds;
@@ -432,7 +458,7 @@ void transport::task_int() {
             watch(c.fd);
         }
         struct timeval tv = {};
-        tv.tv_sec = 1;
+        tv.tv_sec = SELECT_WAIT_S;
         if (::select(maxfd + 1, &rfds, nullptr, nullptr, &tv) < 0) {
             if (errno != EINTR) vTaskDelay(pdMS_TO_TICKS(100));
             continue;
@@ -440,6 +466,9 @@ void transport::task_int() {
 
         if (host >= 0 && FD_ISSET(host, &rfds)) {
             int n = recv_now(host, m_temp_buf, BUF_SIZE);
+            if (n > 0) {
+                host_rx_us = esp_timer_get_time();
+            }
             // A host whose bytes were lost mid-stream cannot carry on: end
             // it, and it reconnects to fresh boot frames.
             if (n > 0 && !rx_pump(m_temp_buf, n)) {
@@ -454,6 +483,15 @@ void transport::task_int() {
         }
 
         const int64_t now = esp_timer_get_time();
+        // Only this task closes the host socket, so it cannot go away under
+        // the ACK. A failed one (no buffer, no route in an outage) is tried
+        // again IDLE_ACK_S later.
+        if (host >= 0 &&
+            now - std::max({host_rx_us, host_ack_us, m_host_tx_us.load(std::memory_order_relaxed)}) >=
+                int64_t(IDLE_ACK_S) * 1000000) {
+            (void)espos_net_tcp_ack_now(host);
+            host_ack_us = now;
+        }
         for (auto& c : cands) {
             if (c.fd < 0) {
                 continue;
@@ -507,6 +545,7 @@ void transport::task_int() {
                             drop_fd(host);
                             host = -1;
                         } else {
+                            host_rx_us = now;
                             ESP_LOGI(TAG, "host %s connected", peer_str(host_peer).s);
                         }
                         continue;
