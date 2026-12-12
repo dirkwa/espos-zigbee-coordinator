@@ -80,6 +80,10 @@ private:
 	std::atomic<size_t> m_orphaned{0};
 	void discard_orphaned();
 
+	// When a frame last went out to the host (esp_timer_get_time()), for the
+	// server task's idle ACK (transport.cpp, IDLE_ACK_S).
+	std::atomic<int64_t> m_host_tx_us{0};
+
 	int m_listen = -1;
 
 	uint8_t m_temp_buf[BUF_SIZE];
