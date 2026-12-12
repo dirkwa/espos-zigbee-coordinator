@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.6 (2026-12-12)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Fixed
+* fix(ncp): keep an idle host through a Wi-Fi drop by @dirkwa in https://github.com/dirkwa/espos-zigbee-coordinator/pull/41
+* fix: bump espOS to v0.41.0 by @signalk-espos-bot[bot] in https://github.com/dirkwa/espos-zigbee-coordinator/pull/43
+
+
+**Full Changelog**: https://github.com/dirkwa/espos-zigbee-coordinator/compare/v0.2.5...v0.2.6
+
 ## 0.2.5 (2026-12-09)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
