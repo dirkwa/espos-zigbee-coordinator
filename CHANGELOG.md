@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.9 (2026-12-17)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Fixed
+* fix: bump espOS to v0.43.0 by @signalk-espos-bot[bot] in https://github.com/dirkwa/espos-zigbee-coordinator/pull/54
+
+
+**Full Changelog**: https://github.com/dirkwa/espos-zigbee-coordinator/compare/v0.2.8...v0.2.9
+
 ## 0.2.8 (2026-12-16)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
