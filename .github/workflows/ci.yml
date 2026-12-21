@@ -43,19 +43,17 @@ jobs:
         id: idf
         run: echo "version=$(cat .idf-version)" >> "$GITHUB_OUTPUT"
 
-      # Docker Hub caps anonymous image pulls per runner IP, and the shared
-      # GitHub runners hit that cap often enough to fail whole matrix legs
-      # before they compile. Logging in gives the run an account's own
-      # allowance. Without the variable, or when the login itself fails (a
-      # revoked token, a fork without the secret), the pull is anonymous as
-      # before rather than the leg failing here.
-      - name: log in to Docker Hub
-        if: vars.DOCKERHUB_USERNAME != ''
-        continue-on-error: true
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      # The ESP-IDF image from espOS's mirror on ghcr.io: no account, and
+      # no rate limit shared with every other job on the runner. Docker Hub
+      # (logged in when a Docker ID is set) only when that pull fails.
+      - name: ESP-IDF image
+        uses: signalk-espOS/espOS/.github/actions/idf-image@b821df6a6b030140a9f682c7f70f7790ff644fe9 # main after v0.45.0
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          version: ${{ steps.idf.outputs.version }}
+          # Public, so no login: no token lands in the runner's Docker config.
+          github-token: ''
+          dockerhub-username: ${{ vars.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
       # CMake generates a throwaway signing key when none is present, which is
       # right for CI: these images are never released. A real release must
