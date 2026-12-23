@@ -37,7 +37,9 @@ The board updates **over the air**, through signalk-espos-manager in Signal
 K. No USB cable needed again. Your Zigbee network and paired devices survive
 every update.
 
-A board that ran another project's firmware needs one USB flash first.
+A board that ran another project's firmware, or one you built yourself,
+needs one USB flash of a published release first. Only those are signed
+with the key the updates carry.
 
 ## Good to know
 
@@ -49,7 +51,7 @@ A board that ran another project's firmware needs one USB flash first.
 - **No Signal K plugin?** Any Zigbee2MQTT can use the board. Set
   `adapter: zboss` and `port: tcp://<device>:6638`, or
   `port: mdns://espos-zigbee` when there is only one on the network. Use the
-  [`ghcr.io/tostmann/zigbee2mqtt-esp32`](https://github.com/tostmann/esp-coordinator/blob/main/ZIGBEE2MQTT.md)
+  [`ghcr.io/tostmann/zigbee2mqtt-esp32`](https://github.com/tostmann/esp-coordinator/blob/HEAD/ZIGBEE2MQTT.md)
   image: it has the longer timeouts a network link needs, and network backup
   and restore.
 
