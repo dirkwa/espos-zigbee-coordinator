@@ -24,6 +24,9 @@ which every C5 module seen so far has.
    [web flasher](https://signalk-espos.github.io/signalk-espos-manager/flash/)
    in Chrome or Edge, or from the Flash page of
    [signalk-espos-manager](https://github.com/signalk-espOS/signalk-espos-manager).
+   To flash by hand, write the `-merged.bin` of a
+   [release](https://github.com/dirkwa/espos-zigbee-coordinator/releases) at
+   offset `0x0`.
 2. **Connect it to your Wi-Fi.** Join the `espOS-xxxx` network the board
    opens and enter your boat's Wi-Fi.
 3. **Use it in Signal K.** Open the **Zigbee** web app of signalk-zigbee. The
@@ -68,8 +71,6 @@ git clone --recurse-submodules https://github.com/dirkwa/espos-zigbee-coordinato
 . <ESP-IDF v6.1.1>/export.sh       # the version in .idf-version
 scripts/build.sh -B build-esp32c5 -DSDKCONFIG=build-esp32c5/sdkconfig -DIDF_TARGET=esp32c5 build
 ```
-
-For manual flashing, write the `-merged.bin` at offset `0x0`.
 
 The coordinator protocol (ZBOSS NCP) comes from
 [busware's esp-coordinator](https://github.com/tostmann/esp-coordinator),
